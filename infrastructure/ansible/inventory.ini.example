@@ -1,0 +1,7 @@
+[ecommerce_servers]
+app-server-01 ansible_host=192.168.1.100 ansible_user=ubuntu ansible_ssh_private_key_file=~/.ssh/id_rsa
+
+[ecommerce_servers:vars]
+app_dir=/opt/ecommerce-platform
+docker_registry=docker.io/myorg
+app_version=latest

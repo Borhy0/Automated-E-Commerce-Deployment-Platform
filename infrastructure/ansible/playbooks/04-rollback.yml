@@ -1,0 +1,28 @@
+---
+- name: Execute Automated Rollback to Previous Deployment
+  hosts: ecommerce_servers
+  vars:
+    target_tag: "{{ rollback_tag | default('previous') }}"
+  tasks:
+    - name: Announce rollback execution
+      debug:
+        msg: "Initiating rollback procedure to target tag: {{ target_tag }}"
+
+    - name: Run rollback script
+      shell: "sh ./scripts/rollback.sh {{ target_tag }}"
+      args:
+        chdir: "{{ app_dir }}"
+
+    - name: Verify cluster health post-rollback
+      uri:
+        url: "http://localhost/health"
+        status_code: 200
+        return_content: yes
+      register: rollback_health
+      until: rollback_health.status == 200
+      retries: 10
+      delay: 5
+
+    - name: Confirm successful rollback
+      debug:
+        msg: "Cluster restored and confirmed healthy: {{ rollback_health.json }}"

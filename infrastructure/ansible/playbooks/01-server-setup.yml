@@ -1,0 +1,51 @@
+---
+- name: Prepare and Harden Server Prerequisite Environment
+  hosts: ecommerce_servers
+  become: yes
+  tasks:
+    - name: Update apt repository cache
+      apt:
+        update_cache: yes
+        cache_valid_time: 3600
+
+    - name: Install fundamental utilities
+      apt:
+        name:
+          - curl
+          - wget
+          - git
+          - ufw
+          - htop
+          - net-tools
+          - unattended-upgrades
+          - ca-certificates
+          - gnupg
+        state: present
+
+    - name: Configure UFW firewall defaults
+      ufw:
+        state: enabled
+        policy: deny
+        direction: incoming
+
+    - name: Allow OpenSSH connections
+      ufw:
+        rule: allow
+        name: OpenSSH
+
+    - name: Allow HTTP (80) and HTTPS (443) traffic
+      ufw:
+        rule: allow
+        port: "{{ item }}"
+        proto: tcp
+      loop:
+        - "80"
+        - "443"
+
+    - name: Create dedicated deploy directory
+      file:
+        path: "{{ app_dir }}"
+        state: directory
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: '0755'
