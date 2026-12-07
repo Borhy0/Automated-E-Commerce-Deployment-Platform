@@ -43,7 +43,7 @@ variable "db_password" {
 variable "instance_type" {
   description = "EC2 instance sizing for compute cluster"
   type        = string
-  default     = "t3.medium"
+  default = "t3.micro"
 }
 
 variable "key_name" {
