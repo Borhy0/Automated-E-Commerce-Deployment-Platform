@@ -5,6 +5,8 @@ kind: PrometheusRule
 metadata:
   name: backend-alert-rules
   namespace: ecommerce-prod
+  labels:
+    release: monitoring
 spec:
   groups:
     - name: ecommerce-backend

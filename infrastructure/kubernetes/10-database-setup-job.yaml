@@ -1,0 +1,32 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: ecommerce-database-setup
+  namespace: ecommerce-prod
+spec:
+  backoffLimit: 2
+  template:
+    metadata:
+      labels:
+        app: ecommerce-database-setup
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: database-setup
+          image: docker.io/myorg/ecommerce-backend:latest
+          imagePullPolicy: IfNotPresent
+          command:
+            - /bin/sh
+            - -c
+            - |
+              set -e
+              echo "==> Running database migrations..."
+              npx prisma migrate deploy
+              echo "==> Seeding database..."
+              node dist/prisma/seed.js
+              echo "==> Database setup completed successfully."
+          envFrom:
+            - configMapRef:
+                name: ecommerce-config
+            - secretRef:
+                name: ecommerce-secrets

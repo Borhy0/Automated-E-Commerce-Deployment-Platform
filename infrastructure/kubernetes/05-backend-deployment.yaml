@@ -23,7 +23,7 @@ spec:
       containers:
         - name: backend
           image: docker.io/myorg/ecommerce-backend:latest
-          imagePullPolicy: Always
+          imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 5000
               name: http
