@@ -1,7 +1,7 @@
 variable "aws_region" {
   description = "Target AWS deployment region"
   type        = string
-  default     = "us-east-1"
+  default     = "eu-north-1"
 }
 
 variable "environment" {
@@ -19,7 +19,7 @@ variable "vpc_cidr" {
 variable "availability_zones" {
   description = "Availability zones for high availability"
   type        = list(string)
-  default     = ["us-east-1a", "us-east-1b"]
+  default     = ["eu-north-1a", "eu-north-1b"]
 }
 
 variable "db_name" {
@@ -50,4 +50,9 @@ variable "key_name" {
   description = "SSH keypair name for EC2 access"
   type        = string
   default     = ""
+}
+
+variable "ssh_allowed_cidr" {
+  description = "Your public IP address in CIDR notation"
+  type        = string
 }

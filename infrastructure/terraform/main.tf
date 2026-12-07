@@ -11,13 +11,14 @@ module "s3" {
 }
 
 module "rds" {
-  source      = "./modules/rds"
-  vpc_id      = module.vpc.vpc_id
-  subnet_ids  = module.vpc.private_subnets
-  environment = var.environment
-  db_name     = var.db_name
-  db_username = var.db_username
-  db_password = var.db_password
+  source                = "./modules/rds"
+  vpc_id                = module.vpc.vpc_id
+  subnet_ids            = module.vpc.private_subnets
+  environment           = var.environment
+  db_name               = var.db_name
+  db_username           = var.db_username
+  db_password           = var.db_password
+  app_security_group_id = module.ec2.security_group_id
 }
 
 module "alb" {
@@ -36,4 +37,5 @@ module "ec2" {
   environment           = var.environment
   instance_type         = var.instance_type
   key_name              = var.key_name
+  ssh_allowed_cidr      = var.ssh_allowed_cidr
 }

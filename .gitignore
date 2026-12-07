@@ -50,3 +50,14 @@ grafana_data/
 # Prisma
 backend/prisma/*.db
 backend/prisma/*.db-journal
+
+# Terraform local files and secrets
+**/terraform.tfvars
+**/*.tfstate
+**/*.tfstate.*
+**/.terraform/
+**/terraform.tfstate.backup
+
+# Ansible inventory and secrets
+**/inventory.ini
+**/vault-password-file

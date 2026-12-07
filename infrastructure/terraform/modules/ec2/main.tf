@@ -1,3 +1,4 @@
+variable "ssh_allowed_cidr" { type = string }
 variable "vpc_id" { type = string }
 variable "subnet_id" { type = string }
 variable "alb_security_group_id" { type = string }
@@ -35,7 +36,7 @@ resource "aws_security_group" "ec2_sg" {
     from_port   = 22
     to_port     = 22
     protocol    = "tcp"
-    cidr_blocks = ["0.0.0.0/0"]
+    cidr_blocks = [var.ssh_allowed_cidr]
   }
 
   egress {
@@ -78,3 +79,4 @@ resource "aws_lb_target_group_attachment" "app_attachment" {
 
 output "instance_id" { value = aws_instance.app_node.id }
 output "instance_public_ip" { value = aws_instance.app_node.public_ip }
+output "security_group_id" { value = aws_security_group.ec2_sg.id }
