@@ -59,5 +59,4 @@ backend/prisma/*.db-journal
 **/terraform.tfstate.backup
 
 # Ansible inventory and secrets
-**/inventory.ini
 **/vault-password-file
