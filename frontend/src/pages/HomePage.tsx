@@ -40,7 +40,7 @@ export const HomePage: React.FC = () => {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 text-center">
           <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-teal-500/10 border border-teal-500/20 text-teal-300 text-xs font-semibold mb-8 backdrop-blur-sm">
             <span className="w-2 h-2 rounded-full bg-teal-400 animate-ping" />
-            DevOps Graduation Project • Production Deployment Ready
+                        DevOps Graduation Project --- Production Deployment Ready | CI/CD Test v2
           </div>
 
           <h1 className="text-4xl sm:text-6xl lg:text-7xl font-extrabold tracking-tight max-w-4xl mx-auto leading-tight">
