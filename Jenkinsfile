@@ -21,15 +21,26 @@ pipeline {
             }
         }
 
-        stage('Prepare Image Tag') {
-            steps {
-                script {
-                    env.IMAGE_TAG = "${env.BUILD_NUMBER}-${env.GIT_COMMIT.take(7)}"
-                    env.BACKEND_IMAGE = "${env.REGISTRY}/ecommerce-backend:${env.IMAGE_TAG}"
-                    env.FRONTEND_IMAGE = "${env.REGISTRY}/ecommerce-frontend:${env.IMAGE_TAG}"
-                }
+        
+    stage('Prepare Image Tag') {
+        steps {
+            script {
+                def commitHash = sh(
+                    script: 'git rev-parse --short HEAD',
+                    returnStdout: true
+                ).trim()
+
+                env.IMAGE_TAG = "${env.BUILD_NUMBER}-${commitHash}"
+                env.BACKEND_IMAGE = "${env.REGISTRY}/ecommerce-backend:${env.IMAGE_TAG}"
+                env.FRONTEND_IMAGE = "${env.REGISTRY}/ecommerce-frontend:${env.IMAGE_TAG}"
+
+                echo "Image tag: ${env.IMAGE_TAG}"
+                echo "Backend image: ${env.BACKEND_IMAGE}"
+                echo "Frontend image: ${env.FRONTEND_IMAGE}"
             }
         }
+    }
+
 
         stage('Build Docker Images') {
             steps {
