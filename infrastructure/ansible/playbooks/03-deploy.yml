@@ -17,7 +17,7 @@
 
     - name: Copy project files to target host
       synchronize:
-        src: ../../../
+        src: "{{ playbook_dir }}/../../../"
         dest: "{{ app_dir }}/"
         rsync_opts:
           - "--exclude=.git"
