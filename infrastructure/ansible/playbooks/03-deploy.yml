@@ -55,6 +55,12 @@
         cmd: docker compose -f {{ compose_file }} up -d --remove-orphans
         chdir: "{{ app_dir }}"
 
+    - name: Recreate Nginx gateway to refresh backend address
+      command:
+          cmd: docker compose -f {{ compose_file }} up -d --force-recreate nginx
+          chdir: "{{ app_dir }}"
+
+
     - name: Wait for application health check
       uri:
         url: "http://localhost/health"
@@ -68,3 +74,5 @@
     - name: Print health status
       debug:
         msg: "Application is online: {{ health_result.content }}"
+    
+    
