@@ -1,9 +1,20 @@
 ---
 - name: Deploy Automated E-Commerce Application Stack
   hosts: ecommerce_servers
+  become: yes
+
   vars:
-    compose_file: "{{ app_dir }}/docker-compose.yml"
+    compose_file: docker-compose.aws.yml
+
   tasks:
+    - name: Create application directory
+      file:
+        path: "{{ app_dir }}"
+        state: directory
+        owner: ubuntu
+        group: ubuntu
+        mode: '0755'
+
     - name: Copy project files to target host
       synchronize:
         src: ../../../
@@ -13,25 +24,38 @@
           - "--exclude=node_modules"
           - "--exclude=dist"
           - "--exclude=.env"
+          - "--exclude=terraform.tfvars"
+          - "--exclude=**/terraform.tfvars"
+          - "--exclude=*.tfstate"
+          - "--exclude=*.tfstate.*"
+          - "--exclude=*.pem"
+          - "--exclude=.terraform/"
+          - "--exclude=**/.terraform/"
 
-    - name: Create production .env file
+    - name: Create production environment file
       template:
-        src: ../templates/env.j2
+        src: ../templates/env.aws.j2
         dest: "{{ app_dir }}/.env"
+        owner: ubuntu
+        group: ubuntu
         mode: '0600'
 
-    - name: Pull newest container images
-      shell: "docker compose pull"
-      args:
-        chdir: "{{ app_dir }}"
-      ignore_errors: yes
-
-    - name: Start services with Docker Compose
-      shell: "docker compose up -d --remove-orphans"
-      args:
+    - name: Pull Docker images
+      command:
+        cmd: docker compose -f {{ compose_file }} pull
         chdir: "{{ app_dir }}"
 
-    - name: Wait for application health check endpoint
+    - name: Run database migrations
+      command:
+        cmd: docker compose -f {{ compose_file }} run --rm backend npx prisma migrate deploy
+        chdir: "{{ app_dir }}"
+
+    - name: Start application services
+      command:
+        cmd: docker compose -f {{ compose_file }} up -d --remove-orphans
+        chdir: "{{ app_dir }}"
+
+    - name: Wait for application health check
       uri:
         url: "http://localhost/health"
         status_code: 200
@@ -41,6 +65,6 @@
       retries: 15
       delay: 5
 
-    - name: Print health status confirmation
+    - name: Print health status
       debug:
-        msg: "Application is online: {{ health_result.json }}"
+        msg: "Application is online: {{ health_result.content }}"

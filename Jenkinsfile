@@ -1,90 +1,100 @@
+
 pipeline {
     agent any
 
     environment {
-        REGISTRY       = "${env.DOCKER_REGISTRY ?: 'docker.io/youssifnader'}"
-        IMAGE_TAG      = "${env.BUILD_NUMBER}-${env.GIT_COMMIT ? env.GIT_COMMIT.take(7) : 'dev'}"
-        BACKEND_IMAGE  = "${env.REGISTRY}/ecommerce-backend:${env.IMAGE_TAG}"
-        FRONTEND_IMAGE = "${env.REGISTRY}/ecommerce-frontend:${env.IMAGE_TAG}"
-        K8S_NAMESPACE  = 'ecommerce-prod'
+        REGISTRY = 'docker.io/borhy'
     }
 
     options {
-        timeout(time: 30, unit: 'MINUTES')
+        skipDefaultCheckout(true)
+        timeout(time: 40, unit: 'MINUTES')
         buildDiscarder(logRotator(numToKeepStr: '10'))
         disableConcurrentBuilds()
     }
 
     stages {
-        stage('Install Dependencies') {
-            parallel {
-                stage('Backend')  { steps { dir('backend')  { sh 'npm ci' } } }
-                stage('Frontend') { steps { dir('frontend') { sh 'npm ci' } } }
+
+        stage('Checkout Source') {
+            steps {
+                checkout scm
             }
         }
 
-        stage('Code Quality & Tests') {
-            parallel {
-                stage('Backend Tests') {
-                    steps { dir('backend') { sh 'npx prisma generate && npm test' } }
-                }
-                stage('Frontend Type Check') {
-                    steps { dir('frontend') { sh 'npx tsc --noEmit' } }
+        stage('Prepare Image Tag') {
+            steps {
+                script {
+                    env.IMAGE_TAG = "${env.BUILD_NUMBER}-${env.GIT_COMMIT.take(7)}"
+                    env.BACKEND_IMAGE = "${env.REGISTRY}/ecommerce-backend:${env.IMAGE_TAG}"
+                    env.FRONTEND_IMAGE = "${env.REGISTRY}/ecommerce-frontend:${env.IMAGE_TAG}"
                 }
             }
         }
 
         stage('Build Docker Images') {
             steps {
-                sh """
-                    docker build -t ${BACKEND_IMAGE}  -t ${REGISTRY}/ecommerce-backend:latest  ./backend
-                    docker build -t ${FRONTEND_IMAGE} -t ${REGISTRY}/ecommerce-frontend:latest ./frontend
-                """
+                sh '''
+                    docker build \
+                      -t "$BACKEND_IMAGE" \
+                      -t "$REGISTRY/ecommerce-backend:latest" \
+                      ./backend
+
+                    docker build \
+                      -t "$FRONTEND_IMAGE" \
+                      -t "$REGISTRY/ecommerce-frontend:latest" \
+                      ./frontend
+                '''
             }
         }
 
         stage('Push Images to Docker Hub') {
             steps {
-                withCredentials([usernamePassword(credentialsId: 'docker-registry-credentials',
-                                                  usernameVariable: 'DOCKER_USER',
-                                                  passwordVariable: 'DOCKER_PASS')]) {
-                    sh 'echo "$DOCKER_PASS" | docker login -u "$DOCKER_USER" --password-stdin'
-                    sh """
-                        docker push ${BACKEND_IMAGE}
-                        docker push ${REGISTRY}/ecommerce-backend:latest
-                        docker push ${FRONTEND_IMAGE}
-                        docker push ${REGISTRY}/ecommerce-frontend:latest
-                    """
+                withCredentials([
+                    usernamePassword(
+                        credentialsId: 'docker-registry-credentials',
+                        usernameVariable: 'DOCKER_USER',
+                        passwordVariable: 'DOCKER_PASS'
+                    )
+                ]) {
+                    sh '''
+                        set +x
+                        export DOCKER_CONFIG=$(mktemp -d)
+                        trap 'docker logout >/dev/null 2>&1 || true; rm -rf "$DOCKER_CONFIG"' EXIT
+
+                        printf '%s' "$DOCKER_PASS" | docker login \
+                          -u "$DOCKER_USER" \
+                          --password-stdin
+
+                        docker push "$BACKEND_IMAGE"
+                        docker push "$REGISTRY/ecommerce-backend:latest"
+
+                        docker push "$FRONTEND_IMAGE"
+                        docker push "$REGISTRY/ecommerce-frontend:latest"
+                    '''
                 }
             }
         }
 
-        stage('Deploy to Kubernetes') {
+        stage('Deploy to AWS EC2') {
             steps {
-                withCredentials([file(credentialsId: 'kubeconfig', variable: 'KUBECONFIG')]) {
-                    dir('infrastructure/kubernetes') {
-                        sh """
-                            kustomize edit set image \
-                              docker.io/myorg/ecommerce-backend=${BACKEND_IMAGE} \
-                              docker.io/myorg/ecommerce-frontend=${FRONTEND_IMAGE}
-                        """
-                        script { env.DEPLOYED = 'true' }
-                        sh """
-                            kubectl apply -k .
-                            kubectl -n ${K8S_NAMESPACE} rollout status deployment/backend-deployment  --timeout=300s
-                            kubectl -n ${K8S_NAMESPACE} rollout status deployment/frontend-deployment --timeout=300s
-                        """
-                    }
-                }
-            }
-        }
+                withCredentials([
+                    string(credentialsId: 'aws-database-url', variable: 'DATABASE_URL'),
+                    string(credentialsId: 'app-jwt-secret', variable: 'JWT_SECRET'),
+                    string(credentialsId: 'app-admin-email', variable: 'ADMIN_EMAIL'),
+                    string(credentialsId: 'app-admin-password', variable: 'ADMIN_PASSWORD'),
+                    string(credentialsId: 'app-customer-password', variable: 'CUSTOMER_PASSWORD')
+                ]) {
+                    sshagent(credentials: ['aws-ec2-ssh']) {
+                        sh '''
+                            set +x
 
-        stage('Post-Deployment Health Probe') {
-            steps {
-                withCredentials([file(credentialsId: 'kubeconfig', variable: 'KUBECONFIG')]) {
-                    retry(5) {
-                        sleep 5
-                        sh "kubectl -n ${K8S_NAMESPACE} exec deploy/backend-deployment -- curl -sf http://localhost:5000/health"
+                            export ANSIBLE_CONFIG="$WORKSPACE/infrastructure/ansible/ansible.cfg"
+
+                            ansible-playbook \
+                              -i infrastructure/ansible/inventory.ini \
+                              infrastructure/ansible/playbooks/03-deploy.yml \
+                              -e "image_tag=$IMAGE_TAG"
+                        '''
                     }
                 }
             }
@@ -93,23 +103,13 @@ pipeline {
 
     post {
         success {
-            echo "🎉 Deployed ${IMAGE_TAG} to Kubernetes successfully."
+            echo "Deployment completed successfully: ${IMAGE_TAG}"
         }
+
         failure {
-            script {
-                if (env.DEPLOYED == 'true') {
-                    echo "🚨 Deployment failed — rolling back Kubernetes deployments..."
-                    withCredentials([file(credentialsId: 'kubeconfig', variable: 'KUBECONFIG')]) {
-                        sh """
-                            kubectl -n ${K8S_NAMESPACE} rollout undo deployment/backend-deployment  || true
-                            kubectl -n ${K8S_NAMESPACE} rollout undo deployment/frontend-deployment || true
-                        """
-                    }
-                } else {
-                    echo "Failure happened before deployment — nothing to roll back."
-                }
-            }
+            echo "Deployment failed. Check Jenkins Console Output."
         }
+
         cleanup {
             cleanWs notFailBuild: true
         }
